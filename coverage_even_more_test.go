@@ -41,11 +41,18 @@ func TestChromiumProbeDefaultStoresAndProfileDirOverride(t *testing.T) {
 	}
 }
 
-func TestChromiumVendorAndEnvMappings_CoverAll(t *testing.T) {
-	_ = t
+func TestBrowserMappingsAreDistinct(t *testing.T) {
+	seen := map[string]Browser{}
 	for _, b := range []Browser{BrowserChrome, BrowserChromium, BrowserEdge, BrowserBrave, BrowserVivaldi, BrowserOpera, BrowserArc, BrowserHelium, BrowserDia, BrowserComet, BrowserAtlas, BrowserWhale, "other"} {
-		_ = chromiumVendorForBrowser(b)
-		_ = envKeySafeStoragePassword(b)
+		v := chromiumVendorForBrowser(b)
+		if v.browser != b || v.label == "" {
+			t.Fatalf("incomplete label for %s", b)
+		}
+		name := envKeySafeStoragePassword(b)
+		if other, ok := seen[name]; ok {
+			t.Fatalf("%s and %s share an override", b, other)
+		}
+		seen[name] = b
 	}
 }
 

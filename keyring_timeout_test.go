@@ -4,35 +4,27 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
-func TestGnomeKeyringPassword_BlockedLookupFallsThrough(t *testing.T) {
-	release := make(chan struct{})
-	started := time.Now()
-	secretCalls := 0
-	pw, err := gnomeKeyringPassword(40*time.Millisecond,
-		func() (string, error) {
-			<-release
-			return "late", nil
-		},
-		func() (string, error) {
-			secretCalls++
-			return "from-secret-tool", nil
-		},
-	)
-	close(release)
-	waitForKeyringLookup(t)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pw != "from-secret-tool" || secretCalls != 1 {
-		t.Fatalf("pw=%q secretCalls=%d", pw, secretCalls)
-	}
-	if elapsed := time.Since(started); elapsed > time.Second {
-		t.Fatalf("lookup blocked for %s", elapsed)
-	}
-	t.Logf("blocked keyring returned %s via secret-tool in %s", pw, time.Since(started).Round(time.Millisecond))
+func TestBlockedLookupFallsBackAtDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		defer close(release)
+		start := time.Now()
+		calls := 0
+		const timeout = 40 * time.Millisecond
+		pw, err := gnomeKeyringPassword(timeout,
+			func() (string, error) { <-release; return "late", nil },
+			func() (string, error) { calls++; return "fallback", nil })
+		if err != nil || pw != "fallback" || calls != 1 {
+			t.Fatalf("expected one fallback, got %d calls and error %v", calls, err)
+		}
+		if elapsed := time.Since(start); elapsed != timeout {
+			t.Fatalf("blocked for %s, want %s", elapsed, timeout)
+		}
+	})
 }
 
 func TestGnomeKeyringPassword_UsesKeyringWhenItReturns(t *testing.T) {
@@ -44,7 +36,7 @@ func TestGnomeKeyringPassword_UsesKeyringWhenItReturns(t *testing.T) {
 		t.Fatal(err)
 	}
 	if pw != "from-keyring" {
-		t.Fatal(pw)
+		t.Fatal("unexpected lookup result")
 	}
 }
 
@@ -55,112 +47,78 @@ func TestValueWithin_RejectsBadInput(t *testing.T) {
 	if _, err := valueWithin(0, func() (string, error) { return "x", nil }); err == nil {
 		t.Fatal("zero timeout")
 	}
-	if _, err := gnomeKeyringPassword(time.Millisecond, func() (string, error) {
+	if _, err := gnomeKeyringPassword(time.Second, func() (string, error) {
 		return "", fmt.Errorf("locked")
 	}, nil); err == nil {
 		t.Fatal("missing secret lookup")
 	}
 }
 
-func TestValueWithin_TimesOut(t *testing.T) {
-	release := make(chan struct{})
-	defer func() { close(release); waitForKeyringLookup(t) }()
-	_, err := valueWithin(20*time.Millisecond, func() (string, error) {
-		<-release
-		return "late", nil
+func TestOutstandingLookupIsBounded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		defer close(release)
+		calls := 0
+		lookup := func() (string, error) {
+			calls++
+			<-release
+			return "late", nil
+		}
+		if _, err := valueWithin(time.Second, lookup); err == nil || !strings.Contains(err.Error(), "timed out") {
+			t.Fatalf("expected timeout, got %v", err)
+		}
+		start := time.Now()
+		for range 2 {
+			if _, err := valueWithin(time.Minute, lookup); err == nil {
+				t.Fatal("blocked lookup unexpectedly completed")
+			}
+		}
+		pw, err := gnomeKeyringPassword(time.Minute, lookup, func() (string, error) { return "fallback", nil })
+		synctest.Wait()
+		if err != nil || pw != "fallback" || calls != 1 || !time.Now().Equal(start) {
+			t.Fatalf("expected immediate fallback, got %d calls, delay %s, err=%v", calls, time.Since(start), err)
+		}
 	})
-	if err == nil || !strings.Contains(err.Error(), "timed out") {
-		t.Fatalf("err=%v", err)
-	}
 }
 
-func TestValueWithin_BoundsOutstandingLookup(t *testing.T) {
-	release := make(chan struct{})
-	done := make(chan struct{})
-	calls := 0
-	lookup := func() (string, error) {
-		calls++
-		<-release
-		close(done)
-		return "late", nil
-	}
-	for range 3 {
-		if _, err := valueWithin(10*time.Millisecond, lookup); err == nil {
-			t.Fatal("blocked lookup unexpectedly completed")
-		}
-	}
-	close(release)
-	waitForKeyringLookup(t)
-	<-done
-	if calls != 1 {
-		t.Fatalf("started %d uncancellable lookups, want one", calls)
-	}
-}
+func TestQueuedLookup(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		timeout     time.Duration
+		wantTimeout bool
+	}{
+		{"wait for active lookup", time.Second, false},
+		{"respect own timeout", 10 * time.Millisecond, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				done := make(chan struct{})
+				defer func() { <-done }()
+				go func() {
+					defer close(done)
+					_, err := valueWithin(time.Second, func() (string, error) {
+						time.Sleep(20 * time.Millisecond)
+						return "first", nil
+					})
+					if err != nil {
+						t.Errorf("first lookup: %v", err)
+					}
+				}()
+				synctest.Wait()
 
-func waitForKeyringLookup(t *testing.T) {
-	t.Helper()
-	keyringLookups.Lock()
-	active := keyringLookups.active
-	keyringLookups.Unlock()
-	if active == nil {
-		return
-	}
-	select {
-	case <-active.done:
-	case <-time.After(time.Second):
-		t.Fatal("keyring test did not finish")
-	}
-}
-
-func TestGnomeKeyringPassword_StuckUsesFallbackImmediately(t *testing.T) {
-	release := make(chan struct{})
-	defer func() { close(release); waitForKeyringLookup(t) }()
-	_, _ = valueWithin(10*time.Millisecond, func() (string, error) { <-release; return "late", nil })
-	result := make(chan string, 1)
-	go func() {
-		pw, _ := gnomeKeyringPassword(time.Minute, func() (string, error) { return "keyring", nil }, func() (string, error) { return "fallback", nil })
-		result <- pw
-	}()
-	select {
-	case pw := <-result:
-		if pw != "fallback" {
-			t.Fatalf("got %q", pw)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("stuck keyring delayed fallback")
-	}
-}
-
-func TestGnomeKeyringPassword_HealthyConcurrentLookupWaits(t *testing.T) {
-	started := make(chan struct{})
-	release := make(chan struct{})
-	first := make(chan struct{})
-	go func() {
-		_, _ = valueWithin(time.Second, func() (string, error) { close(started); <-release; return "first", nil })
-		close(first)
-	}()
-	<-started
-	go func() { time.Sleep(20 * time.Millisecond); close(release) }()
-	pw, err := gnomeKeyringPassword(time.Second, func() (string, error) { return "second", nil }, func() (string, error) { return "fallback", nil })
-	<-first
-	if err != nil || pw != "second" {
-		t.Fatalf("pw=%q err=%v", pw, err)
-	}
-}
-
-func TestValueWithin_QueuedLookupKeepsOwnTimeout(t *testing.T) {
-	started := make(chan struct{})
-	release := make(chan struct{})
-	first := make(chan struct{})
-	go func() {
-		_, _ = valueWithin(time.Second, func() (string, error) { close(started); <-release; return "first", nil })
-		close(first)
-	}()
-	<-started
-	defer func() { close(release); <-first }()
-	called := false
-	_, err := valueWithin(10*time.Millisecond, func() (string, error) { called = true; return "second", nil })
-	if err == nil || called {
-		t.Fatalf("queued lookup err=%v called=%v", err, called)
+				called := false
+				second := func() (string, error) { called = true; return "second", nil }
+				if tc.wantTimeout {
+					if _, err := valueWithin(tc.timeout, second); err == nil || called {
+						t.Fatalf("queued lookup err=%v called=%v", err, called)
+					}
+					return
+				}
+				pw, err := gnomeKeyringPassword(tc.timeout, second, func() (string, error) { return "fallback", nil })
+				if err != nil || pw != "second" || !called {
+					t.Fatalf("queued lookup did not complete: %v", err)
+				}
+			})
+		})
 	}
 }

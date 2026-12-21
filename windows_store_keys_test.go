@@ -57,11 +57,11 @@ func TestGet_WindowsOperaUsesEachStoreKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(result.Cookies) != 2 {
-		t.Fatalf("cookies=%v warnings=%v", result.Cookies, result.Warnings)
+		t.Fatalf("got %d cookies and %d warnings", len(result.Cookies), len(result.Warnings))
 	}
 	for _, cookie := range result.Cookies {
 		if cookie.Name != cookie.Value {
-			t.Fatalf("unexpected cookie: %v", cookie)
+			t.Fatal("cookie did not match its source")
 		}
 	}
 }

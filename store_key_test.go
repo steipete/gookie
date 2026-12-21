@@ -22,7 +22,7 @@ func TestChromiumMasterKeys_OneKeyPerUserDataDir(t *testing.T) {
 		t.Fatal(warnings)
 	}
 	if len(keys) != 2 || !bytes.Equal(keys["/opera/stable"], bytes.Repeat([]byte{1}, 32)) || !bytes.Equal(keys["/opera/gx"], bytes.Repeat([]byte{2}, 32)) {
-		t.Fatalf("keys: %#v", keys)
+		t.Fatalf("unexpected key mapping across %d stores", len(keys))
 	}
 }
 
@@ -37,9 +37,8 @@ func TestDecryptChromiumWithStoreKey_DoesNotReuseAnotherDirectory(t *testing.T) 
 	}
 	plain, ok := decryptChromiumWithStoreKey(keys, "/opera/gx", gxBlob, 24)
 	if !ok || string(plain) != "gx-session" {
-		t.Fatalf("gx decrypt ok=%v plain=%q", ok, plain)
+		t.Fatalf("unexpected fixture result, ok=%v", ok)
 	}
-	t.Logf("GX directory decrypted sid=%s; stable directory did not", plain)
 	if _, ok := decryptChromiumWithStoreKey(keys, "/opera/stable", gxBlob, 24); ok {
 		t.Fatal("stable key decrypted a GX cookie")
 	}

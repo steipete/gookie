@@ -10,15 +10,25 @@ import (
 	"time"
 )
 
-func TestChromiumUserDataDirs_AllCases(t *testing.T) {
+func TestDarwinRootsStayInTestHome(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("darwin-only")
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
-	for _, b := range []Browser{BrowserChrome, BrowserChromium, BrowserEdge, BrowserBrave, BrowserVivaldi, BrowserOpera, BrowserArc, BrowserHelium, "unknown"} {
-		_ = chromiumUserDataDirs(b)
+	for _, b := range []Browser{BrowserChrome, BrowserChromium, BrowserEdge, BrowserBrave, BrowserVivaldi, BrowserOpera, BrowserArc, BrowserHelium} {
+		dirs := chromiumUserDataDirs(b)
+		if len(dirs) != 1 {
+			t.Fatalf("%s returned %d roots", b, len(dirs))
+		}
+		rel, err := filepath.Rel(home, dirs[0])
+		if err != nil || !filepath.IsLocal(rel) {
+			t.Fatalf("%s escaped the test home", b)
+		}
+	}
+	if len(chromiumUserDataDirs("unknown")) != 0 {
+		t.Fatal("unknown browser has a root")
 	}
 }
 
