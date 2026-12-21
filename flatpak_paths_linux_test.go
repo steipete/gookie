@@ -45,9 +45,8 @@ func TestGet_ChromiumFlatpakRoots(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(res.Cookies) != 1 || res.Cookies[0].Value != value || res.Cookies[0].Source.StorePath != path {
-			t.Fatalf("%s: %#v warnings=%v", browser, res.Cookies, res.Warnings)
+			t.Fatalf("%s: unexpected selection, %d cookies and %d warnings", browser, len(res.Cookies), len(res.Warnings))
 		}
-		t.Logf("%s sid=%s", browser, value)
 	}
 
 	chromeFlatpak := filepath.Join(home, ".var", "app", "com.google.Chrome", "config", "google-chrome")
