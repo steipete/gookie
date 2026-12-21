@@ -2,6 +2,7 @@ package sweetcookie
 
 import (
 	"net"
+	"slices"
 	"strings"
 	"time"
 )
@@ -26,25 +27,16 @@ func filterCookies(origins []requestOrigin, allowlistNames map[string]struct{}, 
 			continue
 		}
 
-		if len(origins) > 0 {
-			ok := false
-			for _, o := range origins {
-				if cookieMatchesOrigin(c, o) {
-					ok = true
-					break
-				}
-			}
-			if !ok {
-				continue
-			}
+		if len(origins) > 0 && !slices.ContainsFunc(origins, func(o requestOrigin) bool {
+			return cookieMatchesOrigin(c, o)
+		}) {
+			continue
 		}
 
 		if c.Path == "" {
 			c.Path = "/"
 		}
-		if c.Domain != "" {
-			c.Domain = normalizeHost(c.Domain)
-		}
+		c.Domain = normalizeHost(c.Domain)
 		out = append(out, c)
 	}
 
@@ -52,9 +44,6 @@ func filterCookies(origins []requestOrigin, allowlistNames map[string]struct{}, 
 }
 
 func cookieMatchesOrigin(c Cookie, o requestOrigin) bool {
-	if c.Domain == "" || o.host == "" {
-		return false
-	}
 	if !hostMatchesCookieDomain(o.host, c.Domain, c.hostOnly) {
 		return false
 	}
@@ -63,11 +52,7 @@ func cookieMatchesOrigin(c Cookie, o requestOrigin) bool {
 		return false
 	}
 
-	if !pathMatchesCookiePath(o.path, c.Path) {
-		return false
-	}
-
-	return true
+	return pathMatchesCookiePath(o.path, c.Path)
 }
 
 func hostMatchesCookieDomain(host, cookieDomain string, hostOnly bool) bool {
@@ -100,19 +85,13 @@ func domainFromStoredHost(raw string) (string, bool) {
 func pathMatchesCookiePath(requestPath, cookiePath string) bool {
 	requestPath = normalizePath(requestPath)
 	cookiePath = normalizePath(cookiePath)
-	if cookiePath == "/" {
-		return true
-	}
-	if requestPath == cookiePath {
+	if requestPath == cookiePath || cookiePath == "/" {
 		return true
 	}
 	if !strings.HasPrefix(requestPath, cookiePath) {
 		return false
 	}
-	if cookiePath[len(cookiePath)-1] == '/' {
-		return true
-	}
-	return len(requestPath) > len(cookiePath) && requestPath[len(cookiePath)] == '/'
+	return strings.HasSuffix(cookiePath, "/") || requestPath[len(cookiePath)] == '/'
 }
 
 func normalizeHost(host string) string {

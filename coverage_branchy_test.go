@@ -80,12 +80,3 @@ func TestExpandHostCandidates_Branches(t *testing.T) {
 		t.Fatalf("unexpected: %v", got)
 	}
 }
-
-func TestPathMatchesCookiePath_TrailingSlash(t *testing.T) {
-	if !pathMatchesCookiePath("/a/b", "/a/") {
-		t.Fatal("expected match")
-	}
-	if pathMatchesCookiePath("/aX", "/a") {
-		t.Fatal("expected no match")
-	}
-}

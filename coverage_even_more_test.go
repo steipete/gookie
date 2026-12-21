@@ -1,7 +1,6 @@
 package sweetcookie
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -47,23 +46,6 @@ func TestChromiumVendorAndEnvMappings_CoverAll(t *testing.T) {
 	for _, b := range []Browser{BrowserChrome, BrowserChromium, BrowserEdge, BrowserBrave, BrowserVivaldi, BrowserOpera, BrowserArc, BrowserHelium, BrowserDia, BrowserComet, BrowserAtlas, BrowserWhale, "other"} {
 		_ = chromiumVendorForBrowser(b)
 		_ = envKeySafeStoragePassword(b)
-	}
-}
-
-func TestGet_DefaultBrowsersAndAllowlist(t *testing.T) {
-	res, err := Get(context.Background(), Options{
-		URL: "https://example.com/",
-		Inline: InlineCookies{
-			JSON: []byte(`[{"name":"a","value":"1","domain":"example.com","path":"/"},{"name":"b","value":"2","domain":"example.com","path":"/"}]`),
-		},
-		Names: []string{"b"},
-		Mode:  ModeFirst,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Cookies) != 1 || res.Cookies[0].Name != "b" {
-		t.Fatalf("unexpected cookies: %#v", res.Cookies)
 	}
 }
 

@@ -1,14 +1,14 @@
 package sweetcookie
 
 import (
-	"context"
+	"slices"
 	"testing"
 )
 
 func TestGet_BrowsersSliceKeepsCallerTail(t *testing.T) {
 	browsers := []Browser{BrowserInline, BrowserInline, BrowserFirefox}
-	want := []Browser{BrowserInline, BrowserInline, BrowserFirefox}
-	_, err := Get(context.Background(), Options{
+	want := slices.Clone(browsers)
+	result, err := Get(t.Context(), Options{
 		URL:      "https://example.com/",
 		Mode:     ModeFirst,
 		Browsers: browsers,
@@ -17,12 +17,10 @@ func TestGet_BrowsersSliceKeepsCallerTail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(browsers) != len(want) {
-		t.Fatalf("len %d", len(browsers))
+	if !slices.Equal(browsers, want) {
+		t.Fatalf("caller slice changed to %v", browsers)
 	}
-	for i := range want {
-		if browsers[i] != want[i] {
-			t.Fatalf("caller slice changed to %#v", browsers)
-		}
+	if len(result.Cookies) != 1 || len(result.Warnings) != 0 {
+		t.Fatal("first match must stop after the inline source")
 	}
 }

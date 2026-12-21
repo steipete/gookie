@@ -31,15 +31,6 @@ func TestChromiumResolveFromCookiesDBPath_Missing(t *testing.T) {
 	}
 }
 
-func TestCookieMatchesOrigin_Negatives(t *testing.T) {
-	if cookieMatchesOrigin(Cookie{Name: "a", Value: "b", Domain: "example.com", Path: "/a"}, requestOrigin{scheme: "https", host: "other.com", path: "/a"}) {
-		t.Fatal("expected domain mismatch")
-	}
-	if cookieMatchesOrigin(Cookie{Name: "a", Value: "b", Domain: "example.com", Path: "/a"}, requestOrigin{scheme: "https", host: "example.com", path: "/b"}) {
-		t.Fatal("expected path mismatch")
-	}
-}
-
 func TestNormalizePath_NoLeadingSlash(t *testing.T) {
 	if got := normalizePath("abc"); got != "/" {
 		t.Fatalf("want / got %q", got)

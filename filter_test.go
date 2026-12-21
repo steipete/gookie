@@ -5,35 +5,31 @@ import (
 	"time"
 )
 
-func TestCookieMatchesOrigin_DomainAndPathAndSecure(t *testing.T) {
-	o := requestOrigin{scheme: "https", host: "app.example.com", path: "/a/b"}
-	c := Cookie{Name: "sid", Value: "x", Domain: "example.com", Path: "/a", Secure: true}
-
-	if !cookieMatchesOrigin(c, o) {
-		t.Fatalf("expected match")
-	}
-	c.Secure = true
-	o.scheme = "http"
-	if cookieMatchesOrigin(c, o) {
-		t.Fatalf("expected no match for secure over http")
-	}
-}
-
-func TestCookieMatchesOrigin_HostOnlyAndIP(t *testing.T) {
-	sub := requestOrigin{scheme: "https", host: "app.example.com", path: "/"}
-	hostOnly := Cookie{Name: "sid", Value: "x", Domain: "example.com", Path: "/", hostOnly: true}
-	if cookieMatchesOrigin(hostOnly, sub) {
-		t.Fatal("host-only cookie matched a subdomain")
-	}
-	exact := requestOrigin{scheme: "https", host: "example.com", path: "/"}
-	if !cookieMatchesOrigin(hostOnly, exact) {
-		t.Fatal("host-only cookie missed its own host")
-	}
-
-	ip := requestOrigin{scheme: "https", host: "127.0.0.1", path: "/"}
-	dotted := Cookie{Name: "sid", Value: "x", Domain: "0.0.1", Path: "/"}
-	if cookieMatchesOrigin(dotted, ip) {
-		t.Fatal("IP host matched a dotted suffix")
+func TestCookieScope(t *testing.T) {
+	for _, tc := range []struct {
+		name, scheme, host, domain, path, cookiePath string
+		hostOnly, want                               bool
+	}{
+		{"subdomain", "https", "app.example.com", "example.com", "/a/b", "/a", false, true},
+		{"insecure", "http", "app.example.com", "example.com", "/a/b", "/a", false, false},
+		{"other host", "https", "other.com", "example.com", "/", "/", false, false},
+		{"host only", "https", "app.example.com", "example.com", "/", "/", true, false},
+		{"exact", "https", "example.com", "example.com", "/", "/", true, true},
+		{"IP suffix", "https", "127.0.0.1", "0.0.1", "/", "/", false, false},
+		{"other path", "https", "example.com", "example.com", "/b", "/a", false, false},
+		{"segment boundary", "https", "example.com", "example.com", "/aX", "/a", false, false},
+		{"trailing slash", "https", "example.com", "example.com", "/a/b", "/a/", false, true},
+		{"empty domain", "https", "example.com", "", "/", "/", false, false},
+		{"no host", "https", "", "example.com", "/", "/", false, false},
+		{"exact path", "wss", "example.com", "example.com", "/a", "/a", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Cookie{Domain: tc.domain, Path: tc.cookiePath, Secure: true, hostOnly: tc.hostOnly}
+			o := requestOrigin{scheme: tc.scheme, host: tc.host, path: tc.path}
+			if got := cookieMatchesOrigin(c, o); got != tc.want {
+				t.Fatalf("matched %t, want %t", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -63,6 +59,7 @@ func TestFilterCookies_AllowlistAndExpiry(t *testing.T) {
 	cookies := []Cookie{
 		{Name: "a", Value: "1", Domain: "example.com", Path: "/", Expires: &expired},
 		{Name: "b", Value: "2", Domain: "example.com", Path: "/"},
+		{Name: "c", Value: "3", Domain: "example.com", Path: "/"},
 	}
 
 	origins, err := normalizeOrigins("https://example.com/", nil, false)
@@ -70,10 +67,10 @@ func TestFilterCookies_AllowlistAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	allow := map[string]struct{}{"b": {}}
+	allow := map[string]struct{}{"a": {}, "b": {}}
 	filtered := filterCookies(origins, allow, false, cookies)
 	if len(filtered) != 1 || filtered[0].Name != "b" {
-		t.Fatalf("unexpected filtered: %#v", filtered)
+		t.Fatal("expiry and name filters must both apply")
 	}
 }
 

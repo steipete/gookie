@@ -26,16 +26,6 @@ func TestDefaultBrowsers(t *testing.T) {
 	if !slices.Equal(bs, want) {
 		t.Fatalf("want default browsers %v got %v", want, bs)
 	}
-	seen := map[Browser]struct{}{}
-	for _, b := range bs {
-		if _, ok := seen[b]; ok {
-			t.Fatalf("duplicate %q", b)
-		}
-		seen[b] = struct{}{}
-	}
-	if _, ok := seen[BrowserHelium]; ok {
-		t.Fatal("expected Helium to stay explicit opt-in")
-	}
 }
 
 func TestEnvKeySafeStoragePassword(t *testing.T) {
@@ -50,28 +40,6 @@ func TestEnvKeySafeStoragePassword(t *testing.T) {
 	}
 	if envKeySafeStoragePassword(BrowserHelium) != "GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD" {
 		t.Fatal("helium mapping")
-	}
-}
-
-func TestGet_ModeFirstStopsAfterInline(t *testing.T) {
-	res, err := Get(context.Background(), Options{
-		URL: "https://example.com/",
-		Inline: InlineCookies{
-			JSON: []byte(`[{"name":"a","value":"b","domain":"example.com","path":"/"}]`),
-		},
-		Browsers: []Browser{BrowserFirefox},
-		Mode:     ModeFirst,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Cookies) != 1 {
-		t.Fatalf("want 1 cookie got %d", len(res.Cookies))
-	}
-	for _, w := range res.Warnings {
-		if w == "sweetcookie: Firefox cookie store not found" {
-			t.Fatalf("did not expect firefox warnings when ModeFirst returns early: %v", res.Warnings)
-		}
 	}
 }
 

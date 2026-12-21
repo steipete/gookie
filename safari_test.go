@@ -1,3 +1,5 @@
+//go:build darwin && !ios
+
 package sweetcookie
 
 import (
@@ -6,16 +8,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 )
 
 func TestGet_Safari_BinaryCookies(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("Safari binarycookies only on darwin")
-	}
-
 	dir := t.TempDir()
 	cookieFile := filepath.Join(dir, "Cookies.binarycookies")
 	writeSafariBinaryCookies(t, cookieFile, ".ycombinator.com")
@@ -31,10 +28,6 @@ func TestGet_Safari_BinaryCookies(t *testing.T) {
 }
 
 func TestGet_Safari_HostOnlyBinaryCookie(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("Safari binarycookies only on darwin")
-	}
-
 	dir := t.TempDir()
 	cookieFile := filepath.Join(dir, "Cookies.binarycookies")
 	writeSafariBinaryCookies(t, cookieFile, "ycombinator.com")
@@ -70,10 +63,15 @@ func writeSafariBinaryCookies(t *testing.T, path, domain string) {
 	cookiePath := "/"
 	value := "abc"
 
-	expires := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	expires := time.Now().Add(24 * time.Hour)
 	creation := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	record := buildSafariCookieRecord(t, domain, name, cookiePath, value, expires, creation)
+	writeSafariRecord(t, path, record)
+}
+
+func writeSafariRecord(t *testing.T, path string, record []byte) {
+	t.Helper()
 
 	const cookieOffset = 12 // 8-byte page header + 4-byte offset list (1 cookie)
 	page := make([]byte, 0, cookieOffset+len(record))
@@ -120,8 +118,8 @@ func buildSafariCookieRecord(t *testing.T, domain, name, path, value string, exp
 	buf = binary.LittleEndian.AppendUint32(buf, uint32(valueOff))
 	buf = append(buf, 0, 0, 0, 0, 0, 0, 0, 0) // End
 
-	buf = binary.LittleEndian.AppendUint64(buf, float64ToBits(safariSecondsSince2001(expires)))
-	buf = binary.LittleEndian.AppendUint64(buf, float64ToBits(safariSecondsSince2001(creation)))
+	buf = binary.LittleEndian.AppendUint64(buf, math.Float64bits(safariSecondsSince2001(expires)))
+	buf = binary.LittleEndian.AppendUint64(buf, math.Float64bits(safariSecondsSince2001(creation)))
 
 	buf = append(buf, domainB...)
 	buf = append(buf, nameB...)
@@ -140,6 +138,36 @@ func safariSecondsSince2001(t time.Time) float64 {
 	return float64(sec)
 }
 
-func float64ToBits(v float64) uint64 {
-	return math.Float64bits(v)
+func TestSafariNoExpiry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "Cookies.binarycookies")
+	epoch := time.Unix(978307200, 0).UTC()
+	writeSafariRecord(t, path, buildSafariCookieRecord(t, "example.com", "a", "/", "b", epoch, epoch))
+	res := safariGet(t, path, "https://example.com/")
+	if len(res.Cookies) != 1 || res.Cookies[0].Expires != nil {
+		t.Fatal("expected one cookie without expiry")
+	}
+}
+
+func TestSafariCookieFiles_DefaultLocation(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	p := filepath.Join(home, "Library", "Cookies", "Cookies.binarycookies")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("cook"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	files, _ := safariCookieFiles("")
+	if len(files) == 0 || files[0] != p {
+		t.Fatalf("unexpected files: %v", files)
+	}
+}
+
+func TestSafariCookieFiles_OverrideNotFound(t *testing.T) {
+	files, warnings := safariCookieFiles(filepath.Join(t.TempDir(), "missing"))
+	if len(files) != 0 || len(warnings) == 0 {
+		t.Fatalf("expected warnings for missing override")
+	}
 }

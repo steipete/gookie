@@ -112,3 +112,15 @@ func TestNormalizeSameSite(t *testing.T) {
 		t.Fatal("unknown")
 	}
 }
+
+func TestFirstMatchFiltersInlineBeforeDefaultBrowsers(t *testing.T) {
+	res, err := Get(t.Context(), Options{
+		URL:    "https://example.com/",
+		Inline: InlineCookies{JSON: []byte(`[{"name":"a","domain":"example.com"},{"name":"b","domain":"example.com"}]`)},
+		Names:  []string{"b"},
+		Mode:   ModeFirst,
+	})
+	if err != nil || len(res.Cookies) != 1 || res.Cookies[0].Name != "b" || len(res.Warnings) != 0 {
+		t.Fatalf("expected only the allowed name and no browser warnings, err=%v", err)
+	}
+}
