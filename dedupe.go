@@ -7,7 +7,7 @@ func dedupeCookies(cookies []Cookie) []Cookie {
 		return nil
 	}
 
-	merged := make(map[string]Cookie, len(cookies))
+	seen := make(map[string]struct{}, len(cookies))
 	out := make([]Cookie, 0, len(cookies))
 	for _, c := range cookies {
 		hostScope := "0"
@@ -22,10 +22,10 @@ func dedupeCookies(cookies []Cookie) []Cookie {
 			}
 			key += "\x00" + containerScope
 		}
-		if _, ok := merged[key]; ok {
+		if _, ok := seen[key]; ok {
 			continue
 		}
-		merged[key] = c
+		seen[key] = struct{}{}
 		out = append(out, c)
 	}
 	return out

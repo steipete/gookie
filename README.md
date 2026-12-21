@@ -1,4 +1,4 @@
-# sweetcookie 🍪 — cookies from every browser jar
+# sweetcookie
 
 [![CI](https://img.shields.io/github/actions/workflow/status/steipete/sweetcookie/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/steipete/sweetcookie/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/steipete/sweetcookie?style=flat-square)](https://github.com/steipete/sweetcookie/releases/latest)
@@ -41,15 +41,13 @@ func main() {
 		panic(err)
 	}
 
-	for _, cookie := range result.Cookies {
-		fmt.Printf("%s=%s (%s)\n", cookie.Name, cookie.Value, cookie.Source.Browser)
-	}
+	fmt.Printf("Matches: %d\n", len(result.Cookies))
 }
 ```
 
 ```console
 $ go run .
-session=ready (inline)
+Matches: 1
 ```
 
 For browser profiles, omit `Inline` and `Browsers` to try the default browser order, or choose sources explicitly:
@@ -76,13 +74,13 @@ result, err := sweetcookie.Get(context.Background(), sweetcookie.Options{
 | Firefox, Zen, Floorp, Waterfox, LibreWolf | macOS, Windows, Linux |
 | Safari | macOS |
 
-Helium is not part of `DefaultBrowsers()`; request it with `BrowserHelium`. Linux Firefox discovery checks the legacy `~/.mozilla/firefox` root first, then Snap, Flatpak, and XDG configuration roots; duplicate cookies keep legacy precedence. `XDG_CONFIG_HOME` must be absolute, otherwise `~/.config` is used. Firefox Multi-Account Container metadata is exposed through `Cookie.Container`: `ID` is Firefox's `userContextId`, and `Name` comes from `containers.json`. Cookies from different containers remain distinct.
+Helium requires explicit selection. Linux Firefox discovery checks the legacy `~/.mozilla/firefox` root first, then Snap, Flatpak, and XDG configuration roots; duplicate cookies keep legacy precedence. `XDG_CONFIG_HOME` must be absolute, otherwise `~/.config` is used. Firefox Multi-Account Container metadata is exposed through `Cookie.Container`: `ID` is Firefox's `userContextId`, and `Name` comes from `containers.json`. Cookies from different containers remain distinct.
 
 Linux Chromium discovery checks native profiles before Snap Chromium and Flatpak Chrome/Chromium roots, preserving native cookie precedence. Explicit profile and database overrides still take priority.
 
 ## Selecting cookies and profiles
 
-`Get` matches stored host-only cookies to the exact host and leading-dot domain cookies to subdomains. It matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. A browser host stored without a leading dot is host-only and matches that host exactly. IP addresses also match exactly. The main options are:
+`Get` matches stored host-only cookies to the exact host and leading-dot domain cookies to subdomains. It matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. IP addresses also match exactly.
 
 | Option | Purpose |
 | --- | --- |
@@ -97,7 +95,9 @@ Linux Chromium discovery checks native profiles before Snap Chromium and Flatpak
 | `AllowAllHosts` | Permit calls without `URL` or `Origins`. |
 | `Timeout` | Limit operating-system credential helper calls. |
 
-Inline input accepts either a cookie array or an object with a `cookies` array. Use it when a browser database is locked or an encryption scheme is unavailable. The full API is documented on [pkg.go.dev](https://pkg.go.dev/github.com/steipete/sweetcookie).
+Inline input accepts either a cookie array or an object with a `cookies` array. Both `[]` and `{"cookies":[]}` mean an empty list. A missing or null `cookies` field produces a warning. Use it when a browser database is locked or an encryption scheme is unavailable. The full API is documented on [pkg.go.dev](https://pkg.go.dev/github.com/steipete/sweetcookie).
+
+Origin parse error messages omit the supplied URL. The underlying `*url.Error` remains available through `errors.As` and may contain private query parameters. Avoid logging it or the returned cookie values.
 
 ## Browser access
 

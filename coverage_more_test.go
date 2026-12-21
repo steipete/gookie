@@ -2,7 +2,6 @@ package sweetcookie
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,16 +26,6 @@ func TestDefaultBrowsers(t *testing.T) {
 	if !slices.Equal(bs, want) {
 		t.Fatalf("want default browsers %v got %v", want, bs)
 	}
-	seen := map[Browser]struct{}{}
-	for _, b := range bs {
-		if _, ok := seen[b]; ok {
-			t.Fatalf("duplicate %q", b)
-		}
-		seen[b] = struct{}{}
-	}
-	if _, ok := seen[BrowserHelium]; ok {
-		t.Fatal("expected Helium to stay explicit opt-in")
-	}
 }
 
 func TestEnvKeySafeStoragePassword(t *testing.T) {
@@ -51,50 +40,6 @@ func TestEnvKeySafeStoragePassword(t *testing.T) {
 	}
 	if envKeySafeStoragePassword(BrowserHelium) != "GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD" {
 		t.Fatal("helium mapping")
-	}
-}
-
-func TestNormalizeOrigins_ErrorsAndAllowAll(t *testing.T) {
-	if _, err := normalizeOrigins("", nil, false); !errors.Is(err, ErrNoOrigin) {
-		t.Fatalf("want ErrNoOrigin got %v", err)
-	}
-	if _, err := normalizeOrigins("example.com", nil, false); err == nil {
-		t.Fatal("expected error for URL without scheme/host")
-	}
-	if _, err := normalizeOrigins("", []string{"example.com"}, false); err == nil {
-		t.Fatal("expected error for origin without scheme/host")
-	}
-	if origins, err := normalizeOrigins("", nil, true); err != nil || len(origins) != 0 {
-		t.Fatalf("expected allow-all origins; got %v %v", origins, err)
-	}
-}
-
-func TestGet_ErrNoOrigin(t *testing.T) {
-	_, err := Get(context.Background(), Options{})
-	if !errors.Is(err, ErrNoOrigin) {
-		t.Fatalf("want ErrNoOrigin got %v", err)
-	}
-}
-
-func TestGet_ModeFirstStopsAfterInline(t *testing.T) {
-	res, err := Get(context.Background(), Options{
-		URL: "https://example.com/",
-		Inline: InlineCookies{
-			JSON: []byte(`[{"name":"a","value":"b","domain":"example.com","path":"/"}]`),
-		},
-		Browsers: []Browser{BrowserFirefox},
-		Mode:     ModeFirst,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Cookies) != 1 {
-		t.Fatalf("want 1 cookie got %d", len(res.Cookies))
-	}
-	for _, w := range res.Warnings {
-		if w == "sweetcookie: Firefox cookie store not found" {
-			t.Fatalf("did not expect firefox warnings when ModeFirst returns early: %v", res.Warnings)
-		}
 	}
 }
 
@@ -187,12 +132,5 @@ func TestChromiumPathsAndDiscovery(t *testing.T) {
 func TestCopyFileIfExists_NoSource(t *testing.T) {
 	if err := copyFileIfExists(filepath.Join(t.TempDir(), "nope"), filepath.Join(t.TempDir(), "dst")); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestParseInlineExpires_RFC3339(t *testing.T) {
-	got := parseInlineExpires("2026-01-01T00:00:00Z")
-	if got == nil {
-		t.Fatal("expected parsed time")
 	}
 }

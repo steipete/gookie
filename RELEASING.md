@@ -14,7 +14,7 @@ future release; retain a new Unreleased section. Merge to main, wait for push
 CI, and run the no-publish rehearsal:
 
 ```sh
-gh workflow run release.yml --ref main -f version=0.0.2 -F dry_run=true
+gh workflow run release.yml --ref main -f version="$(cat VERSION)" -F dry_run=true
 ```
 
 Use the version being prepared for a future release. Main dry runs validate that

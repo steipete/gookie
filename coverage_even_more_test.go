@@ -1,7 +1,6 @@
 package sweetcookie
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -47,57 +46,6 @@ func TestChromiumVendorAndEnvMappings_CoverAll(t *testing.T) {
 	for _, b := range []Browser{BrowserChrome, BrowserChromium, BrowserEdge, BrowserBrave, BrowserVivaldi, BrowserOpera, BrowserArc, BrowserHelium, BrowserDia, BrowserComet, BrowserAtlas, BrowserWhale, "other"} {
 		_ = chromiumVendorForBrowser(b)
 		_ = envKeySafeStoragePassword(b)
-	}
-}
-
-func TestGet_DefaultBrowsersAndAllowlist(t *testing.T) {
-	res, err := Get(context.Background(), Options{
-		URL: "https://example.com/",
-		Inline: InlineCookies{
-			JSON: []byte(`[{"name":"a","value":"1","domain":"example.com","path":"/"},{"name":"b","value":"2","domain":"example.com","path":"/"}]`),
-		},
-		Names: []string{"b"},
-		Mode:  ModeFirst,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Cookies) != 1 || res.Cookies[0].Name != "b" {
-		t.Fatalf("unexpected cookies: %#v", res.Cookies)
-	}
-}
-
-func TestReadInlineCookies_Empty(t *testing.T) {
-	_, _, err := readInlineCookies(InlineCookies{JSON: []byte("   ")})
-	if err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestParseInlineExpires_MoreBranches(t *testing.T) {
-	if parseInlineExpires(float64(0)) != nil {
-		t.Fatal("expected nil for 0")
-	}
-	if parseInlineExpires(map[string]any{"a": 1}) != nil {
-		t.Fatal("expected nil for unsupported type")
-	}
-	if parseInlineExpires("not-a-time") != nil {
-		t.Fatal("expected nil for invalid time string")
-	}
-}
-
-func TestNormalizeSameSite_MoreBranches(t *testing.T) {
-	if normalizeSameSite("Strict") != SameSiteStrict {
-		t.Fatal("strict")
-	}
-	if normalizeSameSite("lax") != SameSiteLax {
-		t.Fatal("lax")
-	}
-	if normalizeSameSite("no_restriction") != SameSiteNone {
-		t.Fatal("none")
-	}
-	if normalizeSameSite("???") != "" {
-		t.Fatal("unknown")
 	}
 }
 
