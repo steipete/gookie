@@ -2,14 +2,17 @@
 
 ## Unreleased
 
+## v0.3.0 - 2026-12-21
+
+**Highlights:** Discover Flatpak Chromium profiles on Linux, preserve host-only cookie scope, keep private URLs out of errors, and use Go 1.27.5 for its JSON security fix (GO-2026-7038).
+
+- Bound outstanding Linux keyring requests, and discover Flatpak Chromium profiles after native profiles. Thanks @SebTardif (#22, #25).
+- Preserve host-only cookie scope and report skipped app-bound cookies and failed snapshot sidecars. Thanks @SebTardif (#20, #26, #27).
 - Omit supplied URLs from origin parse error messages to keep query parameters out of logs.
+- Decrypt Windows cookie stores using their own user-data directory keys. Thanks @SebTardif (#28).
+- Preserve caller browser selections, prefer live Chromium cookie databases, and make profile precedence deterministic. Thanks @SebTardif (#19, #21, #24).
 - Accept empty inline cookie arrays in both JSON formats without a warning.
 - Use Go 1.27.5 for development, CI, and release verification to fix reachable JSON decoding memory exhaustion (GO-2026-7038), retaining the Go 1.25 module minimum.
-
-- Preserve caller browser selections, prefer live Chromium cookie databases, and make profile precedence deterministic. Thanks @SebTardif (#19, #21, #24).
-- Preserve host-only cookie scope and report skipped app-bound cookies and failed snapshot sidecars. Thanks @SebTardif (#20, #26, #27).
-- Bound outstanding Linux keyring requests, and discover Flatpak Chromium profiles after native profiles. Thanks @SebTardif (#22, #25).
-- Decrypt Windows cookie stores using their own user-data directory keys. Thanks @SebTardif (#28).
 
 ## v0.2.0 - 2026-12-05
 
