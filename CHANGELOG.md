@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Omit supplied URLs from origin parse error messages to keep query parameters out of logs.
+- Accept empty inline cookie arrays in both JSON formats without a warning.
 - Use Go 1.27.5 for development, CI, and release verification to fix reachable JSON decoding memory exhaustion (GO-2026-7038), retaining the Go 1.25 module minimum.
 
 - Preserve caller browser selections, prefer live Chromium cookie databases, and make profile precedence deterministic. Thanks @SebTardif (#19, #21, #24).

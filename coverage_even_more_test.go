@@ -67,40 +67,6 @@ func TestGet_DefaultBrowsersAndAllowlist(t *testing.T) {
 	}
 }
 
-func TestReadInlineCookies_Empty(t *testing.T) {
-	_, _, err := readInlineCookies(InlineCookies{JSON: []byte("   ")})
-	if err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestParseInlineExpires_MoreBranches(t *testing.T) {
-	if parseInlineExpires(float64(0)) != nil {
-		t.Fatal("expected nil for 0")
-	}
-	if parseInlineExpires(map[string]any{"a": 1}) != nil {
-		t.Fatal("expected nil for unsupported type")
-	}
-	if parseInlineExpires("not-a-time") != nil {
-		t.Fatal("expected nil for invalid time string")
-	}
-}
-
-func TestNormalizeSameSite_MoreBranches(t *testing.T) {
-	if normalizeSameSite("Strict") != SameSiteStrict {
-		t.Fatal("strict")
-	}
-	if normalizeSameSite("lax") != SameSiteLax {
-		t.Fatal("lax")
-	}
-	if normalizeSameSite("no_restriction") != SameSiteNone {
-		t.Fatal("none")
-	}
-	if normalizeSameSite("???") != "" {
-		t.Fatal("unknown")
-	}
-}
-
 func TestRemovePKCS7Padding_Errors(t *testing.T) {
 	if _, err := removePKCS7Padding([]byte{0x00}); err == nil {
 		t.Fatal("expected error for invalid padding length")

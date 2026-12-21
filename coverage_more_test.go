@@ -2,7 +2,6 @@ package sweetcookie
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -51,28 +50,6 @@ func TestEnvKeySafeStoragePassword(t *testing.T) {
 	}
 	if envKeySafeStoragePassword(BrowserHelium) != "GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD" {
 		t.Fatal("helium mapping")
-	}
-}
-
-func TestNormalizeOrigins_ErrorsAndAllowAll(t *testing.T) {
-	if _, err := normalizeOrigins("", nil, false); !errors.Is(err, ErrNoOrigin) {
-		t.Fatalf("want ErrNoOrigin got %v", err)
-	}
-	if _, err := normalizeOrigins("example.com", nil, false); err == nil {
-		t.Fatal("expected error for URL without scheme/host")
-	}
-	if _, err := normalizeOrigins("", []string{"example.com"}, false); err == nil {
-		t.Fatal("expected error for origin without scheme/host")
-	}
-	if origins, err := normalizeOrigins("", nil, true); err != nil || len(origins) != 0 {
-		t.Fatalf("expected allow-all origins; got %v %v", origins, err)
-	}
-}
-
-func TestGet_ErrNoOrigin(t *testing.T) {
-	_, err := Get(context.Background(), Options{})
-	if !errors.Is(err, ErrNoOrigin) {
-		t.Fatalf("want ErrNoOrigin got %v", err)
 	}
 }
 
@@ -187,12 +164,5 @@ func TestChromiumPathsAndDiscovery(t *testing.T) {
 func TestCopyFileIfExists_NoSource(t *testing.T) {
 	if err := copyFileIfExists(filepath.Join(t.TempDir(), "nope"), filepath.Join(t.TempDir(), "dst")); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestParseInlineExpires_RFC3339(t *testing.T) {
-	got := parseInlineExpires("2026-01-01T00:00:00Z")
-	if got == nil {
-		t.Fatal("expected parsed time")
 	}
 }

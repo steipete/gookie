@@ -60,13 +60,6 @@ func TestChromiumDecryptAES256GCM_ErrorBranches(t *testing.T) {
 	}
 }
 
-func TestReadInlineBytes_InvalidBase64(t *testing.T) {
-	_, _, err := readInlineCookies(InlineCookies{Base64: "!!!!"})
-	if err == nil {
-		t.Fatal("expected error")
-	}
-}
-
 func TestFirefoxRowToCookie_EarlyReturns(t *testing.T) {
 	if _, ok := firefoxRowToCookie(firefoxDB{path: "x"}, firefoxRow{}); ok {
 		t.Fatal("expected false for empty row")

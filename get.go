@@ -51,74 +51,69 @@ func Get(ctx context.Context, opts Options) (Result, error) {
 	// Compact clears the tail of the backing array. Copy first so the caller's slice stays intact.
 	browsers = slices.Compact(slices.Clone(browsers))
 
-	var allCookies []Cookie
-	var warnings []string
+	var result Result
+	add := func(cookies []Cookie, err error) {
+		if err != nil {
+			result.Warnings = append(result.Warnings, err.Error())
+			return
+		}
+		filtered := filterCookies(origins, allowlistNames, opts.IncludeExpired, cookies)
+		result.Cookies = append(result.Cookies, filtered...)
+	}
 
 	if inlineAny(opts.Inline) {
-		inlineCookies, inlineWarnings, err := readInlineCookies(opts.Inline)
-		warnings = append(warnings, inlineWarnings...)
-		if err != nil {
-			warnings = append(warnings, err.Error())
-		} else {
-			inlineCookies = filterCookies(origins, allowlistNames, opts.IncludeExpired, inlineCookies)
-			allCookies = append(allCookies, inlineCookies...)
-			if opts.Mode == ModeFirst && len(allCookies) > 0 {
-				return Result{Cookies: dedupeCookies(allCookies), Warnings: warnings}, nil
-			}
-		}
+		add(readInlineCookies(opts.Inline))
 	}
-
 	for _, b := range browsers {
-		cookies, browserWarnings, err := readFromBrowser(ctx, b, origins, opts)
-		warnings = append(warnings, browserWarnings...)
-		if err != nil {
-			warnings = append(warnings, err.Error())
-			continue
+		if opts.Mode == ModeFirst && len(result.Cookies) > 0 {
+			break
 		}
-
-		cookies = filterCookies(origins, allowlistNames, opts.IncludeExpired, cookies)
-		allCookies = append(allCookies, cookies...)
-		if opts.Mode == ModeFirst && len(allCookies) > 0 {
-			return Result{Cookies: dedupeCookies(allCookies), Warnings: warnings}, nil
-		}
+		cookies, warnings, err := readFromBrowser(ctx, b, origins, opts)
+		result.Warnings = append(result.Warnings, warnings...)
+		add(cookies, err)
 	}
-
-	return Result{Cookies: dedupeCookies(allCookies), Warnings: warnings}, nil
+	result.Cookies = dedupeCookies(result.Cookies)
+	return result, nil
 }
+
+// Keep the parse cause available through errors.As without printing the URL.
+type originError struct {
+	field string
+	cause error
+}
+
+func (e *originError) Error() string { return "sweetcookie: invalid " + e.field }
+func (e *originError) Unwrap() error { return e.cause }
 
 func normalizeOrigins(urlStr string, originStrs []string, allowAllHosts bool) ([]requestOrigin, error) {
 	origins := make([]requestOrigin, 0, 1+len(originStrs))
-	if urlStr != "" {
-		u, err := url.Parse(urlStr)
+	add := func(raw, field string) error {
+		u, err := url.Parse(raw)
 		if err != nil {
-			return nil, err
+			return &originError{field: field, cause: err}
 		}
 		if u.Scheme == "" || u.Hostname() == "" {
-			return nil, errors.New("sweetcookie: URL must include scheme and host")
+			return errors.New("sweetcookie: " + field + " must include scheme and host")
 		}
 		origins = append(origins, requestOrigin{
 			scheme: strings.ToLower(u.Scheme),
 			host:   normalizeHost(u.Hostname()),
 			path:   normalizePath(u.EscapedPath()),
 		})
+		return nil
 	}
-	for _, o := range originStrs {
-		o = strings.TrimSpace(o)
-		if o == "" {
+	if urlStr != "" {
+		if err := add(urlStr, "URL"); err != nil {
+			return nil, err
+		}
+	}
+	for _, raw := range originStrs {
+		if raw = strings.TrimSpace(raw); raw == "" {
 			continue
 		}
-		u, err := url.Parse(o)
-		if err != nil {
+		if err := add(raw, "Origins"); err != nil {
 			return nil, err
 		}
-		if u.Scheme == "" || u.Hostname() == "" {
-			return nil, errors.New("sweetcookie: Origins must include scheme and host")
-		}
-		origins = append(origins, requestOrigin{
-			scheme: strings.ToLower(u.Scheme),
-			host:   normalizeHost(u.Hostname()),
-			path:   normalizePath(u.EscapedPath()),
-		})
 	}
 	if len(origins) == 0 && !allowAllHosts {
 		return nil, ErrNoOrigin
