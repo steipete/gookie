@@ -29,8 +29,8 @@ func TestOriginErrorsOmitURLContents(t *testing.T) {
 	}
 }
 
-func TestNormalizeOriginsTrimsAndSkipsEmptyOrigins(t *testing.T) {
-	origins, err := normalizeOrigins("https://example.com", []string{"   ", "https://a.example.com/x"}, false)
+func TestNormalizeOriginsTrimsEntries(t *testing.T) {
+	origins, err := normalizeOrigins("https://example.com", []string{"  https://a.example.com/x  "}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,5 +71,41 @@ func TestGet_ErrNoOrigin(t *testing.T) {
 	_, err := Get(t.Context(), Options{})
 	if !errors.Is(err, ErrNoOrigin) {
 		t.Fatalf("want ErrNoOrigin got %v", err)
+	}
+}
+
+func TestGetRejectsBlankSelectors(t *testing.T) {
+	for _, blank := range []string{"", " \t "} {
+		for _, tc := range []struct {
+			field string
+			opts  Options
+		}{
+			{"Origins", Options{Origins: []string{blank}, AllowAllHosts: true}},
+			{"Origins", Options{URL: "https://example.test", Origins: []string{blank}}},
+			{"Names", Options{Names: []string{"first", blank}, AllowAllHosts: true}},
+			{"Browsers", Options{Browsers: []Browser{BrowserInline, Browser(blank)}, AllowAllHosts: true}},
+			{"Profiles", Options{Profiles: map[Browser]string{BrowserInline: blank}, AllowAllHosts: true}},
+			{"Profiles", Options{Profiles: map[Browser]string{Browser(blank): "test"}, AllowAllHosts: true}},
+		} {
+			o := tc.opts
+			if o.Browsers == nil {
+				o.Browsers = []Browser{BrowserInline}
+			}
+			o.Inline.JSON = []byte(`[{"name":"first","domain":"example.test"}]`)
+			result, err := Get(t.Context(), o)
+			if err == nil || !strings.Contains(err.Error(), tc.field) || len(result.Cookies) > 0 || len(result.Warnings) > 0 {
+				t.Errorf("%s: expected validation before loading sources", tc.field)
+			}
+		}
+	}
+}
+
+func TestGetBlankModeAndInlineFile(t *testing.T) {
+	for _, o := range []Options{{Mode: "  "}, {Inline: InlineCookies{File: " \t "}}} {
+		o.URL = "https://example.test"
+		o.Browsers = []Browser{BrowserInline}
+		if _, err := Get(t.Context(), o); err == nil {
+			t.Fatal("expected a selector error")
+		}
 	}
 }

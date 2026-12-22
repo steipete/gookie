@@ -32,13 +32,30 @@ func Get(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
+	if opts.Mode != ModeFirst && opts.Mode != ModeMerge {
+		return Result{}, errors.New("sweetcookie: Mode must be first or merge")
+	}
+	for _, b := range opts.Browsers {
+		if strings.TrimSpace(string(b)) == "" {
+			return Result{}, errors.New("sweetcookie: Browsers must not contain blank entries")
+		}
+	}
+	for b, profile := range opts.Profiles {
+		if strings.TrimSpace(string(b)) == "" || strings.TrimSpace(profile) == "" {
+			return Result{}, errors.New("sweetcookie: Profiles requires a non-blank browser and profile")
+		}
+	}
+	if in := opts.Inline; len(in.JSON) == 0 && in.Base64 == "" && in.File != "" && strings.TrimSpace(in.File) == "" {
+		return Result{}, errors.New("sweetcookie: Inline.File must not be blank")
+	}
+
 	var allowlistNames map[string]struct{}
 	if len(opts.Names) > 0 {
 		allowlistNames = make(map[string]struct{}, len(opts.Names))
 		for _, name := range opts.Names {
 			name = strings.TrimSpace(name)
 			if name == "" {
-				continue
+				return Result{}, errors.New("sweetcookie: Names must not contain blank entries")
 			}
 			allowlistNames[name] = struct{}{}
 		}
@@ -109,7 +126,7 @@ func normalizeOrigins(urlStr string, originStrs []string, allowAllHosts bool) ([
 	}
 	for _, raw := range originStrs {
 		if raw = strings.TrimSpace(raw); raw == "" {
-			continue
+			return nil, errors.New("sweetcookie: Origins must not contain blank entries")
 		}
 		if err := add(raw, "Origins"); err != nil {
 			return nil, err

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject blank origin, name, browser and profile entries, invalid modes and whitespace-only inline file paths before loading sources. This prevents blank selectors from falling back to broader defaults.
+
 ## v0.3.0 - 2026-12-21
 
 **Highlights:** Discover Flatpak Chromium profiles on Linux, preserve host-only cookie scope, keep private URLs out of errors, and use Go 1.27.5 for its JSON security fix (GO-2026-7038).
