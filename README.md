@@ -95,6 +95,8 @@ Linux Chromium discovery checks native profiles before Snap Chromium and Flatpak
 | `AllowAllHosts` | Permit calls without `URL` or `Origins`. |
 | `Timeout` | Limit operating-system credential helper calls. |
 
+Omit a profile override to use the default profile. Empty name lists allow all names. Blank entries in `Origins`, `Names`, `Browsers` or `Profiles` return an error before any source is read, even with `AllowAllHosts`. An omitted mode defaults to `ModeMerge`. To select a file, provide a non-blank path in `Inline.File`.
+
 Inline input accepts either a cookie array or an object with a `cookies` array. Both `[]` and `{"cookies":[]}` mean an empty list. A missing or null `cookies` field produces a warning. Use it when a browser database is locked or an encryption scheme is unavailable. The full API is documented on [pkg.go.dev](https://pkg.go.dev/github.com/steipete/sweetcookie).
 
 Origin parse error messages omit the supplied URL. The underlying `*url.Error` remains available through `errors.As` and may contain private query parameters. Avoid logging it or the returned cookie values.
