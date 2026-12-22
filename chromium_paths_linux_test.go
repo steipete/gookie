@@ -38,12 +38,16 @@ func TestGet_ChromiumSnapPrecedenceAndOverride(t *testing.T) {
 	}
 	check := func(override, value, path string) {
 		t.Helper()
-		res, err := Get(context.Background(), Options{URL: "https://example.com/", Browsers: []Browser{BrowserChromium}, Profiles: map[Browser]string{BrowserChromium: override}})
+		opts := Options{URL: "https://example.com/", Browsers: []Browser{BrowserChromium}}
+		if override != "" {
+			opts.Profiles = map[Browser]string{BrowserChromium: override}
+		}
+		res, err := Get(context.Background(), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(res.Cookies) != 1 || res.Cookies[0].Value != value || res.Cookies[0].Source.StorePath != path {
-			t.Fatalf("unexpected result: %#v (warnings=%v)", res.Cookies, res.Warnings)
+			t.Fatalf("unexpected profile selection (%d matches, %d warnings)", len(res.Cookies), len(res.Warnings))
 		}
 	}
 	snap := seed(filepath.Join(home, "snap", "chromium", "common", "chromium"), "snap")
