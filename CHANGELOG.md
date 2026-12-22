@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.3.1 - 2026-12-22
+
+**Highlights:** `Get` now rejects blank selectors to prevent overly broad cookie lookups (#34). For scoped lookups, supply a valid URL or origin and the intended filters. Omit unused selectors only when you want their defaults.
+
 - Reject blank origin, name, browser and profile entries, invalid modes and whitespace-only inline file paths before loading sources. This prevents blank selectors from falling back to broader defaults.
 
 ## v0.3.0 - 2026-12-21
